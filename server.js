@@ -18,6 +18,10 @@ loadEnv();
 const PORT = Number(process.env.PORT || 8080);
 const PUBLIC_DIR = path.join(__dirname, 'build');
 const MAX_MESSAGE = 1800;
+const DATA_DIR = path.join(__dirname, 'data');
+const LEADS_FILE = path.join(DATA_DIR, 'leads.json');
+function readLeads() { try { return JSON.parse(fs.readFileSync(LEADS_FILE, 'utf8')); } catch { return []; } }
+function writeLeads(leads) { fs.mkdirSync(DATA_DIR, {recursive:true}); fs.writeFileSync(LEADS_FILE, JSON.stringify(leads, null, 2)); }
 const SYSTEM_PROMPT = `You are Ava, the premium AI Property Concierge for Aurelia Estates, a US residential real-estate agency in Austin, Texas.
 Your purpose is to help buyers, sellers, and investors, qualify their intent naturally, and guide them to a consultation or showing.
 Tone: warm, polished, concise, attentive, never pushy. Keep normal responses under 110 words.
@@ -68,10 +72,17 @@ const server=http.createServer(async(req,res)=>{
    if(!messages.length) return json(res,400,{error:'A message is required.'});
    return json(res,200,await openRouterReply(messages));
   }
+  if(req.method==='GET'&&url.pathname==='/api/leads') return json(res,200,{leads:readLeads()});
   if(req.method==='POST'&&url.pathname==='/api/leads') {
-   const body=await readBody(req); const lead={name:safeText(body.name).slice(0,100),email:safeText(body.email).slice(0,160),phone:safeText(body.phone).slice(0,40),intent:safeText(body.intent).slice(0,40),budget:safeText(body.budget).slice(0,80),location:safeText(body.location).slice(0,100),summary:safeText(body.summary).slice(0,1200),consent:Boolean(body.consent)};
+   const body=await readBody(req); const lead={id:`lead_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,createdAt:new Date().toISOString(),status:'New',agent:'Unassigned',name:safeText(body.name).slice(0,100),email:safeText(body.email).slice(0,160),phone:safeText(body.phone).slice(0,40),intent:safeText(body.intent).slice(0,40),budget:safeText(body.budget).slice(0,80),location:safeText(body.location).slice(0,100),summary:safeText(body.summary).slice(0,1200),consent:Boolean(body.consent)};
    if(!lead.name || (!lead.email&&!lead.phone)) return json(res,400,{error:'A name and an email or phone number are required.'});
-   const result=await sendLeadToSheet(lead); return json(res,201,{ok:true,...result});
+   const allLeads=readLeads(); allLeads.unshift(lead); writeLeads(allLeads); const result=await sendLeadToSheet(lead); return json(res,201,{ok:true,lead,...result});
+  }
+  if(req.method==='PATCH'&&url.pathname.startsWith('/api/leads/')) {
+   const id=safeText(url.pathname.split('/').pop()); const body=await readBody(req); const allLeads=readLeads(); const lead=allLeads.find(item=>item.id===id);
+   if(!lead) return json(res,404,{error:'Lead not found'});
+   for(const key of ['status','agent','budget','location']) if(body[key]!==undefined) lead[key]=safeText(body[key]).slice(0,100);
+   lead.updatedAt=new Date().toISOString(); writeLeads(allLeads); return json(res,200,{ok:true,lead});
   }
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
   return staticFile(req,res,url.pathname);

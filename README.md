@@ -82,3 +82,12 @@ The key is read only by `server.js`; it is never placed in the browser or in git
 - Never claim listing availability, pricing, or market facts without an approved current data source.
 - Use a human handoff for legal, tax, mortgage, accessibility, discrimination, or sensitive questions.
 - Use a privacy policy, retention policy, authenticated staff access, rate limits, and production monitoring.
+
+## Persistent lead workspace (current local deployment)
+
+The local server keeps validated `POST /api/leads` submissions in `data/leads.json` (intentionally git-ignored). It also provides:
+
+- `GET /api/leads` — retrieve locally persisted leads
+- `PATCH /api/leads/:id` — update a lead's status, agent, budget, or location
+
+This gives the demo a working persistent lead backend without an external service. For a real multi-client launch, replace this local file store with tenant-isolated Postgres/Supabase before collecting production customer data.
