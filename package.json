@@ -1,0 +1,12 @@
+{
+  "name": "estateflow-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Premium real-estate AI concierge with a zero-cost local demo mode.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "check": "node --check server.js && node --check build/assets/estateflow.js"
+  },
+  "engines": { "node": ">=18" }
+}
